@@ -18,6 +18,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  CRATES_IO_USER_AGENT: get-cargo-lock-release-workflow (https://github.com/milyin/get-cargo-lock)
   RELEASE_VERSION: ${{ inputs.version }}
 
 jobs:
@@ -66,11 +67,17 @@ jobs:
       - name: Inspect crates.io state
         id: registry
         run: |
-          archive=$(mktemp)
-          url="https://crates.io/api/v1/crates/get-cargo-lock/$RELEASE_VERSION/download"
-          status=$(curl --silent --show-error --location --write-out '%{http_code}' "$url" --output "$archive")
+          metadata=$(mktemp)
+          url="https://crates.io/api/v1/crates/get-cargo-lock/$RELEASE_VERSION"
+          status=$(curl --silent --show-error --location \
+            --user-agent "$CRATES_IO_USER_AGENT" \
+            --write-out '%{http_code}' "$url" --output "$metadata")
           case "$status" in
             200)
+              archive=$(mktemp)
+              curl --fail --silent --show-error --location \
+                --user-agent "$CRATES_IO_USER_AGENT" \
+                "$url/download" --output "$archive"
               published_sha=$(tar -xOf "$archive" "get-cargo-lock-$RELEASE_VERSION/.cargo_vcs_info.json" | jq -r .git.sha1)
               test "$published_sha" = "$GITHUB_SHA" || {
                 echo "Version $RELEASE_VERSION is already published from $published_sha" >&2
@@ -122,7 +129,9 @@ jobs:
           archive=$(mktemp)
           url="https://crates.io/api/v1/crates/get-cargo-lock/$RELEASE_VERSION/download"
           for attempt in $(seq 1 24); do
-            if curl --fail --silent --show-error --location "$url" --output "$archive"; then
+            if curl --fail --silent --show-error --location \
+              --user-agent "$CRATES_IO_USER_AGENT" \
+              "$url" --output "$archive"; then
               break
             fi
             test "$attempt" -lt 24 || exit 1
