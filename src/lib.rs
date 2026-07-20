@@ -1,10 +1,16 @@
-//! Obtain the exact `Cargo.lock` used by the workspace that consumes an
+//! Obtain the exact `Cargo.lock` used by the workspace that consumes a reusable
 //! external crate.
 //!
-//! A dependency downloaded from crates.io is built from Cargo's cache, outside
-//! the consuming workspace. Searching upward from that dependency would inspect
-//! the wrong directory. Therefore, the published crate does not search:
-//! [`get_cargo_lock`] deliberately panics with setup instructions until the
+//! For a build script belonging to a crate in a workspace,
+//! [`project-root`](https://crates.io/crates/project-root) is sufficient: it
+//! finds the workspace root, and the workspace's `Cargo.lock` follows from that
+//! path. This does not work for a crate developed separately and reused by
+//! multiple projects. Cargo builds its crates.io dependency from its cache,
+//! outside the consuming workspace, so searching upward would inspect the
+//! wrong directory.
+//!
+//! `get-cargo-lock` addresses that boundary. The published crate deliberately
+//! does not search: [`get_cargo_lock`] panics with setup instructions until the
 //! workspace owner activates a workspace-local proxy.
 //!
 //! # Use from an external crate
@@ -52,14 +58,6 @@
 //! package. A standalone package is converted to a workspace containing itself
 //! and the proxy. The installer refuses to overwrite an unrecognized
 //! `get-cargo-lock` directory.
-//!
-//! # Relation to `project-root`
-//!
-//! [`project-root`](https://crates.io/crates/project-root) is sufficient for a
-//! project inside a workspace to find the workspace root and, consequently, its
-//! `Cargo.lock`. `get-cargo-lock` provides the workspace root and `Cargo.lock`
-//! location to crates that are developed separately and may be reused by
-//! multiple projects.
 
 #![forbid(unsafe_code)]
 

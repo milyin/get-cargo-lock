@@ -1,12 +1,17 @@
 # get-cargo-lock
 
-`get-cargo-lock` lets an external crate's build script obtain the exact
+`get-cargo-lock` lets a reusable external crate's build script obtain the exact
 `Cargo.lock` used by the workspace that consumes it.
 
-A dependency downloaded from crates.io is built from Cargo's cache, outside the
-consuming workspace. Searching upward from that dependency would therefore
-inspect the wrong directory. For this reason, the published library does not
-search: `get_cargo_lock::get_cargo_lock()` deliberately panics with setup
+For a build script belonging to a crate in a workspace,
+[`project-root`](https://crates.io/crates/project-root) is sufficient: it finds
+the workspace root, and the workspace's `Cargo.lock` follows from that path.
+This does not work for a crate developed separately and reused by multiple
+projects. Cargo builds its crates.io dependency from its cache, outside the
+consuming workspace, so searching upward would inspect the wrong directory.
+
+`get-cargo-lock` addresses that boundary. The published library deliberately
+does not search: `get_cargo_lock::get_cargo_lock()` panics with setup
 instructions until the consumer activates a workspace-local proxy.
 
 ## Use from an external crate
@@ -57,14 +62,6 @@ The command accepts a workspace directory, its `Cargo.toml`, or a standalone
 package. A standalone package is converted to a workspace containing itself
 and the proxy. The installer refuses to overwrite an existing unrecognized
 `get-cargo-lock` directory.
-
-## Relation to `project-root`
-
-[`project-root`](https://crates.io/crates/project-root) is sufficient for a
-project inside a workspace to find the workspace root and, consequently, its
-`Cargo.lock`. `get-cargo-lock` provides the workspace root and `Cargo.lock`
-location to crates that are developed separately and may be reused by multiple
-projects.
 
 ## License
 
