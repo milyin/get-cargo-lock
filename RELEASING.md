@@ -1,77 +1,105 @@
 # Releasing
 
-Releases are published entirely by GitHub Actions. Do not run `cargo publish`
-or create the release tag locally.
+Releases are published from GitHub Actions. The workflow uploads the crate,
+verifies the archive served by crates.io, and only then creates the matching
+`vX.Y.Z` tag and GitHub release. Do not run `cargo publish` or create the tag
+locally.
 
-## One-time repository setup
+## First publication: 0.1.0
 
-1. On crates.io, sign in as an owner of `get-cargo-lock` and add a trusted
-   publisher with these values:
+Trusted Publishing cannot create a crate that does not exist on crates.io yet.
+The first publication therefore uses a scoped crates.io API token while still
+running the complete release from CI.
 
-   - GitHub owner: `milyin`
-   - repository: `get-cargo-lock`
-   - workflow: `publish.yml`
-   - environment: `crates-io`
+### Configure crates.io and GitHub
 
-2. In the GitHub repository, create an environment named `crates-io`. Add
-   required reviewers if publication should require explicit approval. No
-   long-lived crates.io token is required.
-3. Protect `main` and require the `CI` checks before merging. The publishing
-   workflow can only run from `main`.
+1. Sign in to crates.io with the account that will own `get-cargo-lock`. Verify
+   the account email if crates.io requests it.
+2. Create a crates.io API token that is allowed to publish a new crate. Give it
+   a short expiration because it is needed only for the first release.
+3. In **GitHub → get-cargo-lock → Settings → Environments**, create an
+   environment named `crates-io`.
+4. Add the API token to that environment as a secret named
+   `CARGO_REGISTRY_TOKEN`. Do not set the
+   `CRATES_IO_TRUSTED_PUBLISHING` variable yet.
+5. Optionally add a required reviewer to the environment so publication needs
+   explicit approval.
 
-The publishing job requests `id-token: write` and uses
-`rust-lang/crates-io-auth-action` to exchange GitHub's identity token for a
-short-lived crates.io token. The token is revoked automatically after the job.
+### Prepare and publish 0.1.0
 
-## Prepare a release
-
-1. Create a release branch and update the version in `Cargo.toml`.
-2. Update `Cargo.lock` with `cargo check` and confirm that the package version
-   changed there as well.
-3. Add a `## <version>` section to `CHANGELOG.md` describing user-visible
-   changes. Update `README.md` and API documentation when necessary.
-4. Run the same checks used by CI:
+1. Confirm that `Cargo.toml` and `Cargo.lock` contain version `0.1.0` and that
+   `CHANGELOG.md` contains a `## 0.1.0` section.
+2. Run the release checks locally:
 
    ```console
    cargo fmt --all -- --check
    cargo clippy --locked --all-targets --all-features -- -D warnings
+   RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
    cargo test --locked --all-targets --all-features
    cargo package --locked
    ```
 
-5. Open a pull request and merge it only after all CI jobs pass.
+3. Merge the release-preparation PR into `main` only after CI passes.
+4. Open **Actions → Publish to crates.io → Run workflow**.
+5. Select `main`, enter `0.1.0` without a `v` prefix, and run the workflow.
+6. Approve the `crates-io` environment deployment if approval is required.
+7. Confirm that the workflow created all three release artifacts:
 
-`cargo package --locked` builds the exact archive that Cargo would upload and
-verifies that its contents compile. Inspect it with
-`cargo package --list --locked` when changing package metadata or the
-`include` list.
+   - `get-cargo-lock` 0.1.0 on crates.io;
+   - tag `v0.1.0` pointing to the published commit;
+   - GitHub release `v0.1.0`.
 
-## Publish
+The workflow verifies that the downloaded crates.io archive records the same
+Git commit before it creates the tag. If publication succeeds but a later step
+fails, rerun the workflow with `0.1.0`; it resumes without uploading the version
+again.
 
-1. Open **Actions → Publish → Run workflow**.
-2. Select the `main` branch.
-3. Enter the exact version from `Cargo.toml` without a `v` prefix, such as
-   `0.1.0`, and run the workflow.
-4. If the `crates-io` environment requires reviewers, approve the deployment.
-5. Confirm that the workflow completed and that the version appears on both
-   crates.io and docs.rs.
+## Switch to Trusted Publishing after 0.1.0
 
-Before uploading, the workflow verifies all formatting, Clippy, tests, package
-contents, the requested version, and the matching changelog section. After a
-successful upload it creates the annotated `v<version>` tag on the published
-commit and a GitHub release generated from that tag.
+Once 0.1.0 exists on crates.io:
+
+1. Open the `get-cargo-lock` crate's **Settings → Trusted Publishing** page.
+2. Add a GitHub Actions publisher with these exact values:
+
+   - repository owner: `milyin`
+   - repository: `get-cargo-lock`
+   - workflow: `publish.yml`
+   - environment: `crates-io`
+
+3. In the GitHub `crates-io` environment, add the variable
+   `CRATES_IO_TRUSTED_PUBLISHING` with the value `true`.
+4. Delete the `CARGO_REGISTRY_TOKEN` secret from the environment.
+5. After one later release succeeds through Trusted Publishing, optionally
+   enable Trusted-Publishing-Only mode in the crate settings.
+
+Later publication jobs exchange GitHub's OIDC identity for a short-lived
+crates.io token. No permanent crates.io credential remains in GitHub.
+
+## Publish a later version
+
+1. In a release-preparation PR:
+
+   - update the version in `Cargo.toml`;
+   - run `cargo check` so `Cargo.lock` records the new version;
+   - add the matching `## <version>` section to `CHANGELOG.md`;
+   - update the README and API documentation as needed;
+   - run the local release checks shown above.
+
+2. Merge the PR into `main` after CI passes.
+3. Run **Actions → Publish to crates.io** from `main` with the exact manifest
+   version, without the `v` prefix.
+4. Confirm the crates.io version, `v<version>` tag, GitHub release, and docs.rs
+   documentation.
 
 ## Recover from a partial release
 
-The workflow is safe to rerun with the same version. It queries crates.io
-before publishing:
+Rerunning the workflow with the same version is safe:
 
-- If the version is not published, it uploads it before creating the tag.
-- If the version is already published, it skips the upload and resumes tag and
-  GitHub release creation.
-- If `v<version>` already points at the workflow commit, it is reused.
-- If that tag points at another commit, the workflow stops without moving it.
+- If crates.io does not contain the version, the workflow publishes it.
+- If it is already published from the current commit, publication is skipped
+  and release creation resumes.
+- If it was published from another commit, the workflow stops.
+- An existing tag is reused only if it points to the published commit.
 
-Published crate versions and release tags are immutable. Fix a bad published
-release with a new version; do not attempt to replace its archive or move its
-tag.
+Published versions cannot be replaced. Correct a bad release by publishing a
+new version; never move a published version's tag.
