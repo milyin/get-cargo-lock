@@ -1,0 +1,2 @@
+This marker keeps Cargo.lock discovery disabled in the published crate.
+The installer removes it from the injected proxy.
