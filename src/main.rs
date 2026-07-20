@@ -6,12 +6,13 @@ use std::{
 use anyhow::{bail, Context, Result};
 use toml_edit::{value, Array, DocumentMut, Item, Table};
 
+mod config;
+
 const PACKAGE: &str = "get-cargo-lock";
-const DISABLED: &str = "GET_CARGO_LOCK_DISABLED";
-const ENABLED: &str = "GET_CARGO_LOCK_ENABLED";
+const GENERATED_MARKER: &str = ".get-cargo-lock-generated";
 const LIB_RS: &str = include_str!("lib.rs");
+const CONFIG_RS: &str = include_str!("config.rs");
 const BUILD_RS: &str = include_str!("../build.rs");
-const MARKER: &[u8] = include_bytes!("../GET_CARGO_LOCK_DISABLED");
 
 fn main() -> Result<()> {
     let mut args = env::args_os().skip(1);
@@ -94,7 +95,7 @@ fn locate_manifest(target: &Path) -> Result<PathBuf> {
 }
 
 fn validate_proxy(proxy: &Path) -> Result<()> {
-    if !proxy.exists() || proxy.join(ENABLED).is_file() {
+    if !proxy.exists() || proxy.join(GENERATED_MARKER).is_file() {
         return Ok(());
     }
     bail!(
@@ -138,15 +139,13 @@ fn write_proxy(proxy: &Path) -> Result<()> {
         .with_context(|| format!("failed to create {}", proxy.display()))?;
     fs::write(proxy.join("Cargo.toml"), proxy_manifest())?;
     fs::write(proxy.join("src/lib.rs"), LIB_RS)?;
+    fs::write(proxy.join("src/config.rs"), CONFIG_RS)?;
     fs::write(proxy.join("build.rs"), BUILD_RS)?;
+    fs::write(proxy.join(GENERATED_MARKER), env!("CARGO_PKG_VERSION"))?;
 
-    let disabled = proxy.join(DISABLED);
-    let enabled = proxy.join(ENABLED);
-    if enabled.exists() {
-        fs::remove_file(&enabled)?;
-    }
-    fs::write(&disabled, MARKER)?;
-    fs::rename(&disabled, &enabled)?;
+    let blocking_file = proxy.join(config::BLOCKING_FILE);
+    fs::write(&blocking_file, b"")?;
+    fs::remove_file(blocking_file)?;
     Ok(())
 }
 

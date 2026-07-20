@@ -49,9 +49,9 @@ get-cargo-lock = { path = "get-cargo-lock" }
 Cargo consequently compiles the injected package in place of the crates.io
 dependency. Its `get_cargo_lock::get_cargo_lock()` is the same API, but its
 build script can find the workspace's `Cargo.lock` because the package is
-inside that workspace. The installer activates that behavior by renaming a
-marker file; it does not modify the copied Rust sources. Re-running the command
-is safe and refreshes a proxy previously created by this tool.
+inside that workspace. The installer activates that behavior by removing the
+blocking file; it does not modify the copied Rust sources. Re-running the
+command is safe and refreshes a proxy previously created by this tool.
 
 The command accepts a workspace directory, its `Cargo.toml`, or a standalone
 package. A standalone package is converted to a workspace containing itself

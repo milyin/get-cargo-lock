@@ -1,24 +1,17 @@
 use std::{env, path::PathBuf};
 
-const DISABLED: &str = "GET_CARGO_LOCK_DISABLED";
-const ENABLED: &str = "GET_CARGO_LOCK_ENABLED";
+#[path = "src/config.rs"]
+mod config;
 
 fn main() {
     println!("cargo:rustc-check-cfg=cfg(get_cargo_lock_enabled)");
 
     let manifest_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
-    let disabled = manifest_dir.join(DISABLED);
-    let enabled = manifest_dir.join(ENABLED);
-    println!("cargo:rerun-if-changed={}", disabled.display());
-    println!("cargo:rerun-if-changed={}", enabled.display());
+    let blocking_file = manifest_dir.join(config::BLOCKING_FILE);
+    println!("cargo:rerun-if-changed={}", blocking_file.display());
 
-    if disabled.is_file() {
+    if blocking_file.is_file() {
         return;
-    }
-    if !enabled.is_file() {
-        panic!(
-            "get-cargo-lock has neither its disabled nor enabled marker; reinstall the crate or rerun `cargo get-cargo-lock install <workspace>`"
-        );
     }
 
     let lock = manifest_dir
