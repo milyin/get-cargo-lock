@@ -60,11 +60,11 @@ and the proxy. The installer refuses to overwrite an existing unrecognized
 
 ## Relation to `project-root`
 
-This project was inspired by [`project-root`](https://crates.io/crates/project-root),
-but has no code, dependency, or API relationship with it. `project-root` is
-useful when code running inside a project needs that project's root.
-`get-cargo-lock` addresses a different boundary: an external crate's build
-script needs the lockfile of the workspace consuming that crate.
+[`project-root`](https://crates.io/crates/project-root) is sufficient for a
+project inside a workspace to find the workspace root and, consequently, its
+`Cargo.lock`. `get-cargo-lock` provides the workspace root and `Cargo.lock`
+location to crates that are developed separately and may be reused by multiple
+projects.
 
 ## License
 
